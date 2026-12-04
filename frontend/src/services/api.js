@@ -41,6 +41,10 @@ export const papersAPI = {
   attachPaper: async (chatId, arxivId, title) => {
     const response = await api.post(`/papers/${chatId}/attach`, { arxiv_id: arxivId, title: title });
     return response.data;
+  },
+  getCitationGraph: async (arxivId) => {
+    const response = await api.get(`/papers/${arxivId}/graph`);
+    return response.data;
   }
 };
 

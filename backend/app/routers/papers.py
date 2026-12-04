@@ -100,3 +100,42 @@ async def attach_paper_to_chat(chat_id: str, request: AttachPaperRequest, backgr
 
     # For Phase 1, we just return the updated list of active IDs
     return {"message": "Paper attached successfully", "attached_papers": result.get("attached_papers", [])}
+
+@router.get("/{arxiv_id}/graph")
+async def get_citation_graph(arxiv_id: str):
+    """
+    Fetches the top 5 directional citations from Semantic Scholar to build an interactive graph.
+    """
+    # Clean the ID (Semantic Scholar prefers the base ID without version numbers like 'v7')
+    clean_id = arxiv_id.split('v')[0]
+    
+    url = f"https://api.semanticscholar.org/graph/v1/paper/ARXIV:{clean_id}/citations?fields=title,authors,year,citationCount,abstract&limit=5"
+    
+    async with httpx.AsyncClient() as client:
+        response = await client.get(url)
+        
+        if response.status_code != 200:
+            return {"nodes": [], "links": []} # Failsafe empty graph
+            
+        data = response.json()
+        
+        # Format for our frontend 2D Force Graph (Nodes and Links)
+        nodes = [{"id": arxiv_id, "name": "Target Paper", "group": 1, "citationCount": 0}]
+        links = []
+        
+        for citation in data.get("data", []):
+            paper = citation.get("citingPaper", {})
+            if paper.get("paperId"):
+                nodes.append({
+                    "id": paper["paperId"],
+                    "name": paper.get("title", "Unknown Title"),
+                    "abstract": paper.get("abstract", "No abstract available."),
+                    "year": paper.get("year", "Unknown"),
+                    "authors": [a.get("name") for a in paper.get("authors", [])],
+                    "citationCount": paper.get("citationCount", 0),
+                    "group": 2
+                })
+                # Create a directional link pointing to the original paper
+                links.append({"source": paper["paperId"], "target": arxiv_id})
+                
+        return {"nodes": nodes, "links": links}

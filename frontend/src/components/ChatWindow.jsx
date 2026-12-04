@@ -3,10 +3,12 @@ import { UserContext } from '../context/UserContext';
 import { chatsAPI } from '../services/api';
 import SearchBar from './SearchBar';
 import ReactMarkdown from 'react-markdown';
+import CitationGraph from './CitationGraph';
 
 export default function ChatWindow() {
   const { activeChat, setActiveChat, setChats } = useContext(UserContext);
   const [input, setInput] = useState('');
+  const [graphId, setGraphId] = useState(null);
 
   if (!activeChat) {
     return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#343541', color: '#aaa' }}>Select or create a conversation to begin.</div>;
@@ -53,23 +55,35 @@ export default function ChatWindow() {
           {!activeChat.attached_papers || activeChat.attached_papers.length === 0 ? (
             <span style={{ fontSize: '12px', color: '#666' }}>None yet.</span>
           ) : (
+            // activeChat.attached_papers.map(paper => (
+            //   <span 
+            //     key={paper.arxiv_id} 
+            //     title={paper.arxiv_id} // Hovering shows the ID!
+            //     style={{ 
+            //       background: '#444654', 
+            //       padding: '4px 10px', 
+            //       borderRadius: '12px', 
+            //       fontSize: '12px',
+            //       maxWidth: '300px', // Prevents massive titles from breaking the UI
+            //       whiteSpace: 'nowrap',
+            //       overflow: 'hidden',
+            //       textOverflow: 'ellipsis'
+            //     }}
+            //   >
+            //     {paper.title}
+            //   </span>
             activeChat.attached_papers.map(paper => (
-              <span 
-                key={paper.arxiv_id} 
-                title={paper.arxiv_id} // Hovering shows the ID!
-                style={{ 
-                  background: '#444654', 
-                  padding: '4px 10px', 
-                  borderRadius: '12px', 
-                  fontSize: '12px',
-                  maxWidth: '300px', // Prevents massive titles from breaking the UI
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {paper.title}
-              </span>
+              <div key={paper.arxiv_id} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#444654', padding: '4px 10px', borderRadius: '12px' }}>
+                <span title={paper.arxiv_id} style={{ fontSize: '12px', maxWidth: '250px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {paper.title}
+                </span>
+                <button 
+                  onClick={() => setGraphId(paper.arxiv_id)}
+                  style={{ background: '#10a37f', border: 'none', borderRadius: '4px', color: '#fff', fontSize: '10px', cursor: 'pointer', padding: '2px 6px' }}
+                >
+                  Graph
+                </button>
+              </div>
             ))
           )}
         </div>
@@ -92,6 +106,17 @@ export default function ChatWindow() {
         ))}
       </div>
 
+      {/* Input Area
+      <form onSubmit={handleSend} style={{ padding: '1rem', background: '#40414F' }}>
+        <input 
+          type="text" 
+          value={input} 
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Ask a question about the attached papers..." 
+          style={{ width: '100%', padding: '0.8rem', background: '#40414F', border: '1px solid #565869', color: '#fff', borderRadius: '4px', boxSizing: 'border-box' }}
+        />
+      </form> */}
+
       {/* Input Area */}
       <form onSubmit={handleSend} style={{ padding: '1rem', background: '#40414F' }}>
         <input 
@@ -102,6 +127,9 @@ export default function ChatWindow() {
           style={{ width: '100%', padding: '0.8rem', background: '#40414F', border: '1px solid #565869', color: '#fff', borderRadius: '4px', boxSizing: 'border-box' }}
         />
       </form>
+
+      {/* Graph Modal Overlay */}
+      {graphId && <CitationGraph arxivId={graphId} onClose={() => setGraphId(null)} />}
     </div>
   );
 }

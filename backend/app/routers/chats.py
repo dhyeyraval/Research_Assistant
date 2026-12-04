@@ -7,6 +7,7 @@ from google.genai import types
 
 import asyncio
 import time
+import httpx
 
 from app.config import GEMINI_API_KEY
 from app.database.mongo import get_database
@@ -16,6 +17,21 @@ from app.models.chat import ChatCreate, ChatResponse, Message
 router = APIRouter()
 
 ai_client = genai.Client(api_key=GEMINI_API_KEY)
+
+async def search_wikipedia(query: str) -> str:
+    """Searches the Wikipedia API for factual background information and conceptual definitions.
+    
+    Args:
+        query: The natural language search query.
+    """
+    url = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={query}&utf8=&format=json"
+    async with httpx.AsyncClient() as client:
+        response = await client.get(url)
+        data = response.json()
+        if data.get("query", {}).get("search"):
+            # Return the HTML snippet of the top result
+            return data["query"]["search"][0]["snippet"]
+        return "No Wikipedia results found."
 
 # 1. Create a new chat conversation
 @router.post("/new", response_model=ChatResponse)
@@ -150,12 +166,30 @@ async def add_message_to_chat(chat_id: str, message: Message, db=Depends(get_dat
             print(f"Could not load file {file_name}: {e}")
 
     # --- GENERATE & SAVE RESPONSE (Using ASYNC Generate) ---
+    # try:
+    #     gemini_response = await ai_client.aio.models.generate_content(
+    #         model='gemini-2.5-flash',
+    #         contents=gemini_contents
+    #     )
+    #     assistant_reply = gemini_response.text
+    # except Exception as e:
+    #     raise HTTPException(status_code=500, detail=f"AI Generation failed: {str(e)}")
+
     try:
-        gemini_response = await ai_client.aio.models.generate_content(
+        # Create an intelligent agent session equipped with the Wikipedia tool
+        chat_session = await ai_client.aio.chats.create(
             model='gemini-2.5-flash',
-            contents=gemini_contents
+            config=types.GenerateContentConfig(
+                tools=[search_wikipedia],
+                temperature=0.2
+            )
         )
+        
+        # Send the hybrid contents. The SDK will automatically intercept Wikipedia 
+        # searches, run our python function, and combine it with the RAG context!
+        gemini_response = await chat_session.send_message(gemini_contents)
         assistant_reply = gemini_response.text
+        
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI Generation failed: {str(e)}")
 
